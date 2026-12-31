@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NeonLoop</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--void:#07060b;--panel:#121017;--steel:#26222f;--violet:#9b4dff;--orchid:#e455ff;--ink:#dcd6ea}
+*{box-sizing:border-box;margin:0}
+body{background:var(--void);color:var(--ink);font:13px 'Chakra Petch',sans-serif;height:100vh;display:grid;grid:42px 1fr 230px/270px 1fr 280px;gap:3px;overflow:hidden}
+header,aside,main,footer{background:var(--panel);min-height:0;min-width:0}
+header,footer{grid-column:1/-1}
+header{display:flex;gap:8px;align-items:center;padding:0 12px;border-bottom:1px solid var(--violet);box-shadow:0 0 18px #9b4dff55}
+header b{font-size:18px;letter-spacing:2px;margin-right:auto;text-shadow:0 0 10px var(--orchid)}
+aside{overflow:auto;padding:10px}
+h3{font-size:13px;margin:12px 0 6px;padding:5px 8px;background:linear-gradient(90deg,#9b4dff44,transparent);border-left:3px solid var(--orchid)}
+button,input,select,textarea,.file{font:inherit;color:var(--ink);background:var(--steel);border:1px solid #3b3449;padding:6px 10px;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+button,.file{cursor:pointer}button:hover,.file:hover{background:#3a2a5c;box-shadow:inset 0 0 12px #9b4dff}
+.hot{background:linear-gradient(120deg,#6a22d9,#b833d6);border:0;font-weight:700}
+:focus-visible{outline:2px solid var(--orchid);outline-offset:-3px}
+aside textarea,aside select,aside input,aside button,aside .file{width:100%;margin-bottom:5px;display:block}
+input[type=range]{accent-color:var(--orchid);clip-path:none}
+main{display:grid;place-items:center;padding:14px;background:repeating-linear-gradient(0deg,transparent 0 31px,#9b4dff18 31px 32px),repeating-linear-gradient(90deg,transparent 0 31px,#9b4dff18 31px 32px),#0b0910}
+canvas{max-width:100%;max-height:100%;min-height:0;box-shadow:0 0 0 1px var(--violet),0 0 40px #9b4dff66;touch-action:none}
+footer{overflow:auto;position:relative}
+.row{display:flex;height:30px;border-bottom:1px solid #000}
+.name{width:150px;flex:none;padding:7px;overflow:hidden;white-space:nowrap;background:var(--steel);cursor:pointer}
+.sel .name{background:#4b2690}
+.lane{flex:1;position:relative;background:repeating-linear-gradient(90deg,#fff1 0 1px,transparent 1px var(--sec))}
+.clip{position:absolute;top:3px;bottom:3px;background:linear-gradient(90deg,#5a22b8,#a735c9);cursor:grab;touch-action:none}
+.clip i{position:absolute;right:0;top:0;bottom:0;width:9px;background:#fff6;cursor:ew-resize}
+#head{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 8px var(--orchid);pointer-events:none}
+.font{cursor:pointer;padding:6px;border:1px solid var(--steel);margin-bottom:4px;font-size:22px;line-height:1.4}
+.font small{display:block;font:11px 'Chakra Petch'}
+#status{font-size:12px;color:var(--orchid)}
+</style></head><body>
+<header><b>NEONLOOP</b><span id="status" role="status"></span>
+<button id="undo">Desfazer</button><button id="play">Tocar</button>
+<label>Duração (s) <input id="dur" type="number" value="15" min="1" max="60" style="width:65px"></label>
+<button id="export" class="hot">Exportar GIF</button></header>
+
+<aside>
+<h3>Gerar com IA</h3>
+<textarea id="prompt" rows="3" placeholder="Descreva em inglês: chrome skull, purple neon, 3d render"></textarea>
+<select id="engine"><option value="poll">Pollinations (rápido, com marca d’água)</option><option value="horde">AI Horde (fila, sem cadastro)</option></select>
+<select id="kind"><option value="image">Imagem completa</option><option value="icon">Só um objeto (fundo removido)</option></select>
+<label>Quadros em sequência <input id="count" type="number" value="1" min="1" max="8"></label>
+<button id="gen" class="hot">Gerar</button>
+<label class="file">Importar imagem ou vídeo<input id="file" type="file" accept="image/*,video/*" hidden></label>
+<h3>Camada selecionada</h3>
+<select id="anim"><option value="spin">Giro 3D</option><option value="float">Flutuar</option><option value="pulse">Pulsar</option><option value="glitch">Glitch suave</option><option value="none">Parada</option></select>
+<label>Tamanho<input id="size" type="range" min="0.05" max="1.5" step="0.01"></label>
+<label>Velocidade (voltas no vídeo)<input id="speed" type="range" min="1" max="12" step="1"></label>
+<label>Brilho neon<input id="glow" type="range" min="0" max="50"></label>
+<label>Profundidade 3D<input id="depth" type="range" min="0" max="30"></label>
+<label>Opacidade<input id="alpha" type="range" min="0" max="1" step="0.05"></label>
+<label>Cor do texto e do brilho<input id="color" type="color"></label>
+<button id="dup">Duplicar</button><button id="split">Dividir no cursor</button><button id="up">Trazer para frente</button><button id="del">Excluir</button>
+</aside>
+
+<main><canvas id="cv" width="480" height="480"></canvas></main>
+
+<aside>
+<h3>Texto e fontes</h3>
+<input id="text" value="MEU SOM">
+<select id="style"><option value="bomb">Bomb / grafite</option><option value="cyber">Cyber</option><option value="elegant">Elegante</option><option value="retro">Retrô</option><option value="all">Todas</option></select>
+<input id="search" placeholder="Buscar fonte pelo nome">
+<button id="reload">Atualizar lista</button>
+<div id="fonts"></div>
+</aside>
+<footer id="tl"></footer>
+
+<script type="module">
+import {GIFEncoder,quantize,applyPalette} from 'https://cdn.jsdelivr.net/npm/gifenc@1.0.3/+esm';
+const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d',{willReadFrequently:true});
+let layers=[],sel=null,t=0,playing=false,hist=[],last=0,busy=false;
+const dur=()=>Math.min(60,Math.max(1,+$('dur').value||15)),say=m=>$('status').textContent=m;
+const snap=()=>{hist.push(layers.map(l=>({...l})));if(hist.length>30)hist.shift()};
+
+function add(o){snap();sel={x:240,y:240,size:.6,speed:2,glow:14,depth:8,alpha:1,color:'#b45cff',anim:'float',start:0,end:dur(),...o};layers.push(sel);ui()}
+
+function draw(l){
+ const p=t/dur()*Math.PI*2*l.speed;
+ let w,h;
+ if(l.type==='text'){const f=480*l.size*.2;g.font=`${f}px "${l.font}"`;w=g.measureText(l.name).width;h=f*1.3}
+ else{const m=l.el,mw=m.videoWidth||m.width,mh=m.videoHeight||m.height,k=480*l.size/Math.max(mw,mh);w=mw*k;h=mh*k}
+ g.save();g.translate(l.x,l.y);g.globalAlpha=l.alpha;g.shadowColor=l.color;g.shadowBlur=l.glow;
+ const paint=(dx=0)=>{if(l.type==='text'){g.fillStyle=l.color;g.textAlign='center';g.textBaseline='middle';g.fillText(l.name,dx,0);g.lineWidth=1;g.strokeStyle='#fff9';g.strokeText(l.name,dx,0)}else g.drawImage(l.el,-w/2+dx,-h/2,w,h)};
+ if(l.anim==='float')g.translate(0,Math.sin(p)*14);
+ if(l.anim==='pulse'){const s=1+Math.sin(p)*.07;g.scale(s,s)}
+ if(l.anim==='spin'){
+  const c=Math.cos(p),sx=Math.sign(c||1)*Math.max(.04,Math.abs(c));
+  g.transform(sx,Math.sin(p)*.08,0,1,0,0);
+  g.filter='brightness(.35)';for(let i=l.depth;i>0;i--)paint(i*Math.sin(p)*.9);
+  g.filter=`brightness(${.75+.35*Math.abs(c)})`;
+ }
+ paint();
+ if(l.anim==='glitch'&&Math.sin(p*3)>.8){g.globalCompositeOperation='screen';g.globalAlpha=.5;paint(7);paint(-7)}
+ g.restore();
+}
+function render(){
+ const b=g.createRadialGradient(240,200,20,240,240,380);b.addColorStop(0,'#24123f');b.addColorStop(1,'#050408');
+ g.fillStyle=b;g.fillRect(0,0,480,480);
+ for(const l of layers)if(t>=l.start&&t<=l.end)draw(l);
+ const h=$('head');if(h)h.style.left=150+($('tl').clientWidth-150)*t/dur()+'px';
+}
+async function seek(){
+ for(const l of layers)if(l.el?.tagName==='VIDEO'){
+  const v=l.el,x=Math.max(0,t-l.start)%v.duration;
+  if(Math.abs(v.currentTime-x)>.03){v.currentTime=x;await new Promise(r=>v.onseeked=r)}
+ }
+}
+async function loop(now){
+ if(!busy){if(playing)t=(t+(now-last)/1000)%dur();await seek();render()}
+ last=now;requestAnimationFrame(loop);
+}
+
+function timeline(){
+ const tl=$('tl'),d=dur();tl.innerHTML='';tl.style.setProperty('--sec',100/d+'%');
+ [...layers].reverse().forEach(l=>{
+  const r=document.createElement('div');r.className='row'+(l===sel?' sel':'');
+  r.innerHTML='<div class="name"></div><div class="lane"><div class="clip"><i></i></div></div>';
+  r.firstChild.textContent=l.name;r.firstChild.onclick=()=>{sel=l;ui()};
+  const c=r.querySelector('.clip'),place=()=>{c.style.left=l.start/d*100+'%';c.style.width=(l.end-l.start)/d*100+'%'};place();
+  c.onpointerdown=e=>{snap();sel=l;const x=e.clientX,s=l.start,n=l.end,size=e.target.tagName==='I',W=c.parentNode.clientWidth;c.setPointerCapture(e.pointerId);
+   c.onpointermove=m=>{let v=Math.round((m.clientX-x)/W*d*10)/10;if(size)l.end=Math.min(d,Math.max(s+.2,n+v));else{v=Math.max(-s,Math.min(d-n,v));l.start=s+v;l.end=n+v}place()};
+   c.onpointerup=()=>{c.onpointermove=null;ui()}};
+  r.lastChild.onclick=e=>{if(e.target===r.lastChild)t=e.offsetX/e.target.clientWidth*d};
+  tl.append(r);
+ });
+ tl.insertAdjacentHTML('beforeend','<div id="head"></div>');
+ if(!layers.length)tl.insertAdjacentHTML('beforeend','<p style="padding:20px">Gere uma imagem, importe um arquivo ou escolha uma fonte para criar a primeira camada.</p>');
+}
+const props=['anim','size','speed','glow','depth','alpha','color'];
+function ui(){if(sel)props.forEach(k=>$(k).value=sel[k]);timeline()}
+props.forEach(k=>{$(k).onpointerdown=snap;$(k).oninput=e=>{if(sel)sel[k]=k==='anim'||k==='color'?e.target.value:+e.target.value}});
+
+let drag=false;
+cv.onpointerdown=e=>{if(sel){snap();drag=true;cv.setPointerCapture(e.pointerId)}};
+cv.onpointermove=e=>{if(!drag)return;const r=cv.getBoundingClientRect();sel.x=(e.clientX-r.left)*480/r.width;sel.y=(e.clientY-r.top)*480/r.height};
+cv.onpointerup=()=>drag=false;
+
+const load=src=>new Promise((ok,no)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>ok(i);i.onerror=()=>no(Error('o site não entregou a imagem'));i.src=src});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function horde(prompt){
+ const api='https://stablehorde.net/api/v2/generate/',head={'Content-Type':'application/json',apikey:'0000000000'};
+ const j=await (await fetch(api+'async',{method:'POST',headers:head,body:JSON.stringify({prompt,r2:false,params:{width:512,height:512,steps:20,n:1}})})).json();
+ if(!j.id)throw Error(j.message||'pedido recusado');
+ for(let i=0;i<150;i++){await wait(4000);const c=await (await fetch(api+'check/'+j.id)).json();say(`Na fila: posição ${c.queue_position}`);
+  if(c.done){const s=await (await fetch(api+'status/'+j.id)).json();return load('data:image/webp;base64,'+s.generations[0].img)}}
+ throw Error('a fila demorou demais');
+}
+function cut(img){
+ const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.drawImage(img,0,0);
+ const d=x.getImageData(0,0,c.width,c.height),a=d.data,key=[a[0],a[1],a[2]];
+ for(let i=0;i<a.length;i+=4){const dist=Math.hypot(a[i]-key[0],a[i+1]-key[1],a[i+2]-key[2]);a[i+3]=Math.min(255,Math.max(0,(dist-35)*6))}
+ x.putImageData(d,0,0);return c;
+}
+$('gen').onclick=async()=>{
+ const q=$('prompt').value.trim();if(!q)return say('Escreva uma descrição antes de gerar.');
+ const icon=$('kind').value==='icon',n=Math.min(8,+$('count').value||1),seed=Math.floor(Math.random()*1e6),step=dur()/n;
+ const full=icon?q+', single object, centered, isolated on plain solid black background':q;
+ $('gen').disabled=true;
+ try{for(let i=0;i<n;i++){
+  if(i&&$('engine').value==='poll')for(let s=46;s;s--){say(`Próximo quadro em ${s}s`);await wait(1000)}
+  say(`Gerando ${i+1} de ${n}…`);
+  let img=$('engine').value==='horde'?await horde(full):await load(`https://image.pollinations.ai/prompt/${encodeURIComponent(full)}?width=768&height=768&seed=${seed+i}`);
+  add({type:'img',el:icon?cut(img):img,name:q.slice(0,18)+' '+(i+1),size:icon?.4:.8,anim:n>1?'none':'spin',start:i*step,end:(i+1)*step});
+ }say('Camada criada.')}catch(e){say(`Falhou: ${e.message}. Espere 1 minuto ou troque o gerador.`)}
+ $('gen').disabled=false;
+};
+$('file').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);let el;
+ if(f.type.startsWith('video')){el=document.createElement('video');el.muted=true;el.preload='auto';el.src=url;await new Promise(r=>el.onloadeddata=r)}else el=await load(url);
+ add({type:'img',el,name:f.name.slice(0,20),anim:'none',size:1,depth:0});e.target.value='';
+};
+
+const picks={bomb:['rubik-spray-paint','rubik-wet-paint','sedgwick-ave-display','permanent-marker','bungee','rubik-bubbles','knewave','rock-salt'],cyber:['orbitron','audiowide','rubik-glitch','chakra-petch','monoton','syncopate'],elegant:['cormorant-garamond','playfair-display','italiana','great-vibes','cinzel'],retro:['press-start-2p','vt323','righteous','lobster','bungee-shade']};
+let all=[];
+async function fetchFonts(){
+ try{say('Buscando fontes…');all=await (await fetch('https://api.fontsource.org/v1/fonts',{cache:'no-store'})).json();say(`${all.length} fontes disponíveis`);list()}
+ catch{say('Sem acesso à lista de fontes. Verifique a internet e clique em Atualizar lista.')}
+}
+function list(){
+ const q=$('search').value.toLowerCase(),s=$('style').value;
+ const found=all.filter(f=>q?f.family.toLowerCase().includes(q):s==='all'||picks[s].includes(f.id)).slice(0,25);
+ $('fonts').innerHTML='';
+ found.forEach(f=>{
+  const d=document.createElement('button'),name=f.id,w=f.weights.includes(400)?400:f.weights[0];d.className='font';
+  const face=new FontFace(name,`url(https://cdn.jsdelivr.net/fontsource/fonts/${f.id}@latest/latin-${w}-normal.woff2)`);
+  face.load().then(x=>{document.fonts.add(x);d.style.fontFamily=`"${name}"`});
+  d.textContent=$('text').value||'Exemplo';d.insertAdjacentHTML('beforeend',`<small></small>`);d.lastChild.textContent=f.family;
+  d.onclick=async()=>{await face.loaded;if(sel?.type==='text'){snap();sel.font=name;sel.name=$('text').value;ui()}else add({type:'text',font:name,name:$('text').value,size:.8,y:380,depth:5})};
+  $('fonts').append(d);
+ });
+}
+$('style').onchange=$('search').oninput=$('text').onchange=list;$('reload').onclick=fetchFonts;
+$('text').oninput=()=>{if(sel?.type==='text'){sel.name=$('text').value;timeline()}};
+
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pausar':'Tocar'};
+$('dur').onchange=()=>{layers.forEach(l=>{l.end=Math.min(l.end,dur());l.start=Math.min(l.start,l.end-.2)});t=0;timeline()};
+$('undo').onclick=()=>{if(hist.length){layers=hist.pop();sel=layers.at(-1)||null;ui()}};
+$('del').onclick=()=>{if(sel){snap();layers=layers.filter(l=>l!==sel);sel=layers.at(-1)||null;ui()}};
+$('dup').onclick=()=>{if(sel)add({...sel,x:sel.x+20,y:sel.y+20})};
+$('up').onclick=()=>{if(sel){snap();layers=[...layers.filter(l=>l!==sel),sel];ui()}};
+$('split').onclick=()=>{if(sel&&t>sel.start&&t<sel.end){const end=sel.end,old=sel;add({...old,start:t,end});old.end=t;ui()}};
+
+$('export').onclick=async()=>{
+ busy=true;$('export').disabled=true;
+ try{
+  const fps=12,n=Math.round(dur()*fps),gif=GIFEncoder(),keep=t;
+  for(let i=0;i<n;i++){t=i/fps;await seek();render();const d=g.getImageData(0,0,480,480).data,pal=quantize(d,256);gif.writeFrame(applyPalette(d,pal),480,480,{palette:pal,delay:1000/fps});if(i%6===0){say(`Exportando ${Math.round(i/n*100)}%`);await wait(0)}}
+  gif.finish();t=keep;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([gif.bytes()],{type:'image/gif'}));a.download='neonloop.gif';a.click();say('GIF exportado.');
+ }catch(e){say('Falhou ao exportar: '+e.message)}
+ busy=false;$('export').disabled=false;
+};
+ui();fetchFonts();requestAnimationFrame(loop);
+</script></body></html>
